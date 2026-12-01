@@ -22,8 +22,8 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     defaults: { run: { working-directory: api } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
       - run: ../infra/postgres/setup-databases.sh nightfall_test
       - run: pip install -r requirements.lock && pip install --no-deps -e .
@@ -38,8 +38,8 @@ jobs:
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - name: Generated API types are up to date
@@ -60,10 +60,10 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
       - run: infra/postgres/setup-databases.sh nightfall_e2e
       - working-directory: api
@@ -73,15 +73,15 @@ jobs:
       - working-directory: web
         run: npm run test:e2e
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: playwright-traces, path: web/test-results, retention-days: 7 }
 
   secrets:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
 
   sandbox:
@@ -89,7 +89,7 @@ jobs:
     # lock, dropped privileges, and Nuclei reaching a target only through the egress proxy.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -f infra/tools/Dockerfile -t nightfall-worker .
       - run: docker build -f infra/tools/Dockerfile.sandbox-test -t nightfall-sandbox-test .
       - name: Self-check passes with the required capabilities
@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-24.04
     env: { LAB_DB_PASSWORD: ci-not-a-secret, DB_HOST: db.invalid }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compose file is valid
         working-directory: infra/lab
         run: docker compose --env-file lab.env.example config -q
@@ -189,7 +189,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -f infra/render/Dockerfile -t nightfall-render .
       - name: Database user like Render's (no superuser)
         run: >-
