@@ -5,13 +5,15 @@
 detailed draft written by the AI assistant that built the system (findings F1–F8). Verify each finding rather than
 trust it. **WARPATH** runs entirely inside BLACKSITE, so this review covers it too, with the additions in §5.
 
-## 0. Status for the independent review (prepared 2026-11-17)
+## 0. Status for the independent review (prepared 2026-11-17, refreshed 2026-12-01)
 
-**Review this commit:** `993b31a0cda7764fd0898d2f68b77a1e83f0d3e9` (`main`, 2026-11-17). Record the commit you
-actually review in your report.
+**Review this commit:** `5cfa2e4e4adf8183f32f0eacd4367b098750e8f5` (`main`, 2026-12-01). Record the commit you
+actually review in your report. (This packet was first prepared at `993b31a`, 2026-11-17; §0.1 lists what landed
+since and what in this scope it changed — nothing, as re-verified below.)
 
-**Packet suites at that commit:** 53 passed (`test_blacksite` + `test_blacksite_ui` + `test_lab` + `test_warpath` +
-`test_tool_runner`; Postgres 16, no network). The self-review ran 49 of these at `194b377`.
+**Packet suites at this commit:** 53 passed (`test_blacksite` + `test_blacksite_ui` + `test_lab` + `test_warpath` +
+`test_tool_runner`; Postgres 16, no network), unchanged from `993b31a`. The self-review ran 49 of these at
+`194b377`.
 
 **Already done:** an owner self-review, *not independent*:
 [2026-11-08-blacksite-self-review.md](../2026-11-08-blacksite-self-review.md). Approved with one condition (R1).
@@ -30,6 +32,30 @@ BLACKSITE currently runs under temporary self-review mode, which expires by 2027
 The SHIELD v3 phase 2 sensor (`infra/janus-sensor/`) may run on the same host as the lab. It's outside this
 packet: it runs on the host, not in the lab network, listens on nothing, and has its own validation record
 (`docs/reviews/2026-11-17-shield-phase2-safeguards.md`).
+
+### 0.1 Changes since this packet was prepared (`993b31a` → `5cfa2e4`) that touch this scope
+
+All new work is SHIELD/SENTINEL and the operational-safeguards docs — **none of it adds a lab-execution path, a
+BLACKSITE route, or a lab-role grant.** The only way it could affect this review is by widening what the two lab
+database roles can reach, so that is re-verified below.
+
+| Migration / change | What it adds | Effect on the lab boundary |
+|---|---|---|
+| `0026`, `0027` (SHIELD v4 host state, host alerts) | osquery host-state tables, alerts, correlation | New tables; no grant to the lab roles |
+| `0028`, `0029` (SENTINEL 3a–3c) | indicator store, sightings, assessments, AEGIS/manual sources | New tables + `SECURITY DEFINER` `nf_sentinel_assess`, `nf_purge_sentinel`; not executable by the lab roles |
+| `0030` (GUARD trial week) | a column on an existing SHIELD table | None |
+| `0031` (canary tokens) | `shield_canary_tokens`, `shield_canary_hits`, `nf_canary_authenticate` | New tables + `SECURITY DEFINER` function; no grant and not executable by the lab roles |
+| `5cfa2e4` (ops) | `.github/dependabot.yml`, `docs/operations/*` | None (no code or schema) |
+
+**Re-verified at `5cfa2e4`** with the §3.6 queries, as the database owner, against a head schema:
+
+- `nightfall_blacksite` and `nightfall_lab_worker` have **no** grant on any `shield_*` or `sentinel_*` table.
+- The only `SECURITY DEFINER` functions either lab role may execute are still `nf_approval_guard`,
+  `nf_finding_number` and `nf_user_workspace_count` — none of the SHIELD/SENTINEL/canary functions
+  (`nf_sensor_authenticate`, `nf_canary_authenticate`, `nf_sentinel_assess`, `nf_record_sign_in_alert`, …).
+
+Confirm independently with the queries in §3.6; the grant lists there (captured at `993b31a`) are unchanged by the
+new migrations.
 
 ### Earlier findings: state to confirm
 

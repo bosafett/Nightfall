@@ -70,7 +70,7 @@ action is an audit-trail and incident-timeline entry.
 
 | Track | Next step | State |
 |---|---|---|
-| **BLACKSITE** | Independent review of the Phase-1 security foundation; resolve R-conditions and D1/D3/D4 | Planned (self-review mode temporary) |
+| **BLACKSITE** | Independent review of the Phase-1 security foundation; resolve R-conditions and D1/D3/D4. Packet + readiness cover ready at `5cfa2e4` (`docs/reviews/packets/1-blacksite.md`, `docs/reviews/2026-12-01-blacksite-review-readiness.md`); isolation re-verified against the new SHIELD/SENTINEL/canary migrations | Review-ready; needs an independent reviewer + one lab-host run to close R1 (self-review mode until 2027-01-31) |
 | **Profile B** | First controlled-validation run once its review is recorded | Ready, off |
 | **Lab tool pack 1** | Self-review and first use | Designed, evidence captured |
 | **WARPATH** | First exercise | Delivered, unused |
