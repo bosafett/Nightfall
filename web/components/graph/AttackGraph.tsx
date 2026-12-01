@@ -97,8 +97,8 @@ export function AttackGraph({ ws, orgId, graph, highlightPath }: { ws: string; o
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={showHypotheses} onChange={(e) => setShowHypotheses(e.target.checked)} className="accent-[#CC1426]" />Show hypotheses</label>
         </div>
         <div className="h-[34rem] overflow-hidden rounded-md border border-border bg-bg" data-testid="attack-graph">
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.15 }} minZoom={0.15}
-            nodesDraggable={false} nodesConnectable={false} colorMode="dark"
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: "15%" }} minZoom={0.15}
+            nodesDraggable={false} nodesConnectable={false} forceColorMode="dark"
             onNodeClick={(_, n) => setSelected({ node: graph.nodes.find((x) => x.id === n.id) })}
             onEdgeClick={(_, e) => setSelected({ edge: graph.edges.find((x) => x.id === e.id) })}
             onPaneClick={() => setSelected(null)}>

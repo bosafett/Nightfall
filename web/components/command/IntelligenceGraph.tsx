@@ -60,9 +60,9 @@ export function IntelligenceGraph({ ws, graph }: { ws: string; graph: GraphData 
         nodesConnectable={false}
         elementsSelectable
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        fitViewOptions={{ padding: "15%", maxZoom: 1 }}
         minZoom={0.2}
-        colorMode="dark"
+        forceColorMode="dark"
         proOptions={{ hideAttribution: false }}
       >
         <Background color={colors.border} gap={24} />
