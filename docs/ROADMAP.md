@@ -74,7 +74,7 @@ action is an audit-trail and incident-timeline entry.
 | **Profile B** | First controlled-validation run once its review is recorded | Ready, off |
 | **Lab tool pack 1** | Self-review and first use | Designed, evidence captured |
 | **WARPATH** | First exercise | Delivered, unused |
-| **Operational safeguards** | Backup + tested restore, 2FA across GitHub/Vercel/Neon/Anthropic, Dependabot, branch protection, an incident runbook, rollback habit | Recommended, owner's side |
+| **Operational safeguards** | Dependabot config, an incident runbook and branch-protection notes are in the repo (`.github/dependabot.yml`, `docs/operations/`). Backup + tested restore, 2FA across GitHub/Vercel/Neon/Anthropic, enabling branch protection, rollback habit remain owner-side | In repo: Dependabot + runbook + branch-protection notes; rest owner's side |
 
 ## Honest limits (what JANUS will not do)
 

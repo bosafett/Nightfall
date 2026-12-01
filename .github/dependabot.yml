@@ -1,0 +1,40 @@
+# Dependency updates for JANUS. Weekly, grouped so a solo operator gets a few reviewable PRs
+# instead of many. Every update is a PR the owner reviews and CI must pass before merge; nothing
+# here merges on its own.
+version: 2
+updates:
+  - package-ecosystem: "pip" # api/pyproject.toml
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      api-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm" # web/package.json
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      web-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions" # .github/workflows
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
