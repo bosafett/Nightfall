@@ -1,8 +1,9 @@
 # SHIELD v3 phase 4: deception and decoys (scoping for a go/no-go decision)
 
-Status: **scoping only — not approved, not started, no code, no migration.** This document exists so the owner
-can make the explicit decision §11.3 of the v3 design reserves for phase 4. It proposes nothing be built until
-that decision is recorded here. Direction: `docs/JANUS_DIRECTION.md`. Parent design:
+Status: **decision recorded 2026-12-01 (owner: "option 1 only") — option 1 (canary tokens / tripwires) approved
+to build; options 2 and 3 declined. Not yet started; its ingest table is a migration, held until the owner
+approves the push.** This document exists so the owner can make the explicit decision §11.3 of the v3 design
+reserves for phase 4; that decision is now recorded in §9. Direction: `docs/JANUS_DIRECTION.md`. Parent design:
 `docs/designs/2026-11-shield-v3-intrusion-detection.md` (§8 limits, §11.2 the deception bullet, §11.3 phase plan,
 §11.4 unchanged guardrails). _Written 2026-12-01._
 
@@ -120,4 +121,15 @@ and the sensors do not already approximate.
 4. **Retention and access** for captured interaction data (proposed: reuse BLACK BOX evidence handling, with a
    short default retention and owner-only access).
 
-Nothing in phase 4 is built until a decision on item 1 is written above this line.
+**Decision recorded 2026-12-01 (owner):**
+
+1. **Go/no-go:** **option 1 only** — canary tokens / tripwires. Option 2 (low-interaction decoys) deferred;
+   option 3 (high-interaction honeypots) declined.
+2. **Isolated host:** not applicable — option 1 stands up no service.
+3. **Engine:** not applicable to tokens; the ingest side is a JANUS endpoint, no third-party engine.
+4. **Retention and access:** reuse BLACK BOX evidence handling, short default retention, owner-only access
+   (to be confirmed when the build is scoped).
+
+Build scope for option 1: canary-token definitions and an RLS-scoped, bearer-authenticated ingest endpoint
+(like the sensor API, with a revocable key), each interaction recorded as a SENTINEL source sighting. It needs
+one migration, which is held until the owner approves the push.
