@@ -40,6 +40,8 @@ from nightfall.scope.ownership import router as ownership_router
 from nightfall.scope.routes import router as scope_router
 from nightfall.sentinel.correlation import router as correlation_router
 from nightfall.sentinel.routes import router as sentinel_router
+from nightfall.shield.canary import router as canary_router
+from nightfall.shield.canary import sensor_router as canary_sensor_router
 from nightfall.shield.escalation import router as escalation_router
 from nightfall.shield.host import router as host_router  # also adds /api/sensor/host
 from nightfall.shield.incident_routes import router as incidents_router
@@ -204,6 +206,8 @@ ROUTERS = (
     sentinel_router,
     correlation_router,
     sensor_router,
+    canary_router,
+    canary_sensor_router,
     incidents_router,
     sign_in_router,
     sign_in_ws_router,

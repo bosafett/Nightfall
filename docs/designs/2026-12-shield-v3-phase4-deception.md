@@ -133,3 +133,29 @@ and the sensors do not already approximate.
 Build scope for option 1: canary-token definitions and an RLS-scoped, bearer-authenticated ingest endpoint
 (like the sensor API, with a revocable key), each interaction recorded as a SENTINEL source sighting. It needs
 one migration, which is held until the owner approves the push.
+
+## 10. As built: option 1 (2026-12-01, migration 0031, held for approval)
+
+Built and tested; the migration is held locally until the owner approves the push.
+
+- **Tables (migration 0031).** `shield_canary_tokens` (one row per planted token; the value is a credential,
+  shown once, only its sha256 stored; revocable, never deleted) and `shield_canary_hits` (append-only, one row per
+  trip, source address and a short context kept, raw size-capped and never interpreted). Both are RLS tenant-scoped
+  and truncate with the workspace. `nf_canary_authenticate(bytea)` resolves a live token by hash with no session
+  context (mirrors `nf_sensor_authenticate`). The `sentinel_sightings` source set gains `canary_hit`.
+- **No new attack surface (the §3 premise).** JANUS stands up **no** public, attacker-facing endpoint. A trip is
+  reported by the owner's own infrastructure to `POST /api/sensor/canary/trip`, authenticated by the token value as
+  a bearer credential (the key-auth, CSRF-exempt family). An earlier draft added a public bait-URL endpoint; it was
+  removed because it contradicted this premise and the recorded scope. A `url`-kind token is a category label — the
+  owner's own reverse proxy or log pipeline detects the fetch and reports it through the bearer endpoint.
+- **SENTINEL.** A trip with a globally-routable source address becomes an `ip` indicator with a `canary_hit`
+  sighting (extraction reuses the existing `ip_value` guards: allow-listed and non-routable addresses are never
+  indicators). A trip with no routable address is still recorded as a hit; it just produces no indicator.
+- **Safeguards.** Owner + fresh two-factor registers and revokes; admins read. Rapid repeats from the same source
+  on the same token are coalesced into one row within a short window, so a token value in hostile hands can't
+  inflate the log without bound. Nothing here blocks, opens an incident, or changes a machine — blocking still runs
+  only through GUARD with its own authorization and safeguards. Every action is an audit entry.
+- **UI.** A "Canary tokens" panel on the Intrusion Detection page: create (owner), list with trip counts, view a
+  token's trips, revoke (owner).
+- **Not built:** options 2 and 3 (per the decision). Not yet run end to end against a real planted token on the lab
+  host; the pure logic and the API are covered by `api/tests/test_shield_canary.py`.

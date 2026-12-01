@@ -1079,6 +1079,43 @@ class ShieldBlock(Base):
     lifted_reason: Mapped[str] = mapped_column(server_default=text("''"))
 
 
+class ShieldCanaryToken(Base):
+    """SHIELD v3 phase 4, option 1 (migration 0031): a planted canary token / tripwire. Its value
+    is a credential (only the sha256 is stored); any use of it is hostile by definition.
+    Revocable; never deleted."""
+
+    __tablename__ = "shield_canary_tokens"
+    id: Mapped[uuid.UUID] = _uuid_pk_col()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
+    label: Mapped[str]
+    kind: Mapped[str]
+    token_prefix: Mapped[str]
+    token_sha256: Mapped[bytes] = mapped_column(LargeBinary)
+    placement: Mapped[str] = mapped_column(server_default=text("''"))
+    tripped_count: Mapped[int] = mapped_column(server_default=text("0"))
+    last_tripped_at: Mapped[datetime | None]
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = _created()
+    revoked_at: Mapped[datetime | None]
+    revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    revoked_reason: Mapped[str] = mapped_column(server_default=text("''"))
+
+
+class ShieldCanaryHit(Base):
+    """SHIELD v3 phase 4, option 1 (migration 0031): one trip of a canary token. Source address
+    and a short context are kept; raw is untrusted data, size-capped and never interpreted."""
+
+    __tablename__ = "shield_canary_hits"
+    id: Mapped[uuid.UUID] = _uuid_pk_col()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
+    token_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shield_canary_tokens.id"))
+    source_ip: Mapped[str | None] = mapped_column(INET)
+    context: Mapped[str] = mapped_column(server_default=text("''"))
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
+    observed_at: Mapped[datetime]
+    ingested_at: Mapped[datetime] = _created()
+
+
 class ShieldHostState(Base):
     """SHIELD v4 step 4a (migration 0026): the latest items a machine's osquery module reported
     for one group. Untrusted data, size-capped, limited to the fixed pack's columns."""

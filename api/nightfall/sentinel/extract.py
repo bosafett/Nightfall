@@ -27,6 +27,7 @@ from nightfall.core.db.models import (
     IncidentEntry,
     SentinelSighting,
     ShieldBlock,
+    ShieldCanaryHit,
     ShieldHostAlert,
     ShieldHostChange,
     ShieldIntrusionAlert,
@@ -164,6 +165,21 @@ def from_block(db: Session, block: ShieldBlock) -> uuid.UUID | None:
     return record(
         db, block.workspace_id, type_="ip", value=value, source_kind="block",
         source_id=block.id, sensor_id=block.sensor_id, event_time=block.created_at,
+    )  # fmt: skip
+
+
+def from_canary_hit(db: Session, hit: ShieldCanaryHit) -> uuid.UUID | None:
+    """A canary token was used: any touch is hostile by definition. When the trip carried a
+    globally-routable source address, that address becomes an IP indicator; otherwise there is no
+    shared observable to record (the hit itself is kept in shield_canary_hits)."""
+    if hit.source_ip is None:
+        return None
+    value = ip_value(db, hit.workspace_id, str(hit.source_ip))
+    if value is None:
+        return None
+    return record(
+        db, hit.workspace_id, type_="ip", value=value, source_kind="canary_hit",
+        source_id=hit.id, sensor_id=None, event_time=hit.observed_at,
     )  # fmt: skip
 
 

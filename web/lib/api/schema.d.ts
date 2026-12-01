@@ -266,6 +266,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sensor/canary/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trip */
+        post: operations["trip_api_sensor_canary_trip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sensor/decisions": {
         parameters: {
             query?: never;
@@ -2225,6 +2242,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/shield/canary-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tokens */
+        get: operations["list_tokens_api_workspaces__workspace_id__shield_canary_tokens_get"];
+        put?: never;
+        /**
+         * Create Token
+         * @description The token value is returned once; JANUS keeps only its hash. For a 'url' token, trip_path is
+         *     the path to append to your JANUS origin to get the bait URL.
+         */
+        post: operations["create_token_api_workspaces__workspace_id__shield_canary_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/shield/canary-tokens/{token_id}/hits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Hits */
+        get: operations["list_hits_api_workspaces__workspace_id__shield_canary_tokens__token_id__hits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/shield/canary-tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Token */
+        post: operations["revoke_token_api_workspaces__workspace_id__shield_canary_tokens__token_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/shield/escalations/{kind}/{alert_id}": {
         parameters: {
             query?: never;
@@ -3499,6 +3572,114 @@ export interface components {
             target: string;
             /** Tier */
             tier: string;
+        };
+        /** CanaryCreatedOut */
+        CanaryCreatedOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Last Tripped At */
+            last_tripped_at: string | null;
+            /** Placement */
+            placement: string;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Revoked Reason */
+            revoked_reason: string;
+            /** Token */
+            token: string;
+            /** Token Prefix */
+            token_prefix: string;
+            /** Tripped Count */
+            tripped_count: number;
+        };
+        /** CanaryHitOut */
+        CanaryHitOut: {
+            /** Context */
+            context: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Indicator Recorded */
+            indicator_recorded: boolean;
+            /**
+             * Ingested At
+             * Format: date-time
+             */
+            ingested_at: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Source Ip */
+            source_ip: string | null;
+            /**
+             * Token Id
+             * Format: uuid
+             */
+            token_id: string;
+        };
+        /** CanaryTokenIn */
+        CanaryTokenIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "dns" | "file" | "aws_key" | "honeytable" | "custom";
+            /** Label */
+            label: string;
+            /**
+             * Placement
+             * @default
+             */
+            placement: string;
+        };
+        /** CanaryTokenOut */
+        CanaryTokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Last Tripped At */
+            last_tripped_at: string | null;
+            /** Placement */
+            placement: string;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Revoked Reason */
+            revoked_reason: string;
+            /** Token Prefix */
+            token_prefix: string;
+            /** Tripped Count */
+            tripped_count: number;
         };
         /**
          * Category
@@ -7159,6 +7340,32 @@ export interface components {
             label: string;
             risk_class: components["schemas"]["RiskClass"];
         };
+        /**
+         * TripIn
+         * @description A trip reported by the owner's own infrastructure (e.g. a fake credential was used).
+         *     source_ip is the address that infrastructure observed, if any; it is not read from the
+         *     reporter's connection, so the reporter is never marked as the attacker.
+         */
+        TripIn: {
+            /**
+             * Context
+             * @default
+             */
+            context: string;
+            /** Observed At */
+            observed_at?: string | null;
+            /** Raw */
+            raw?: {
+                [key: string]: unknown;
+            };
+            /** Source Ip */
+            source_ip?: string | null;
+        };
+        /** TripOut */
+        TripOut: {
+            /** Recorded */
+            recorded: boolean;
+        };
         /** UserOut */
         UserOut: {
             /** Display Name */
@@ -8198,6 +8405,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trip_api_sensor_canary_trip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripOut"];
                 };
             };
             /** @description Validation Error */
@@ -12451,6 +12691,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tokens_api_workspaces__workspace_id__shield_canary_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanaryTokenOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_token_api_workspaces__workspace_id__shield_canary_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanaryTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanaryCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_hits_api_workspaces__workspace_id__shield_canary_tokens__token_id__hits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanaryHitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_token_api_workspaces__workspace_id__shield_canary_tokens__token_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanaryTokenOut"];
                 };
             };
             /** @description Validation Error */
