@@ -45,9 +45,7 @@ def _owner(client: TestClient, factory: Factory) -> tuple[Member, str]:
 def _indicators(db: Session) -> dict[str, int]:
     return {
         r.value: r.sighting_count
-        for r in db.execute(
-            text("SELECT value, sighting_count FROM sentinel_indicators")
-        ).all()
+        for r in db.execute(text("SELECT value, sighting_count FROM sentinel_indicators")).all()
     }
 
 

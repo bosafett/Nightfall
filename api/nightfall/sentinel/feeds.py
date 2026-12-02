@@ -105,11 +105,14 @@ class ImportResult:
 
 def fetch(feed: FeedDef) -> tuple[int, bytes]:
     """One GET to the feed's fixed URL. Honest UA, capped body; redirects followed by httpx."""
-    with httpx.Client(
-        timeout=TIMEOUT,
-        follow_redirects=True,
-        headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
-    ) as client, client.stream("GET", feed.url) as resp:
+    with (
+        httpx.Client(
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
+        ) as client,
+        client.stream("GET", feed.url) as resp,
+    ):
         chunks: list[bytes] = []
         size = 0
         for chunk in resp.iter_bytes():
@@ -139,13 +142,17 @@ def _allowlist_nets(
     db: Session, workspace_id: uuid.UUID
 ) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """The workspace's live SHIELD allow-list, loaded once (the per-row guard query, batched)."""
-    rows = db.execute(
-        text(
-            "SELECT cidr FROM shield_block_allowlist "
-            "WHERE workspace_id = :w AND removed_at IS NULL"
-        ),
-        {"w": workspace_id},
-    ).scalars().all()
+    rows = (
+        db.execute(
+            text(
+                "SELECT cidr FROM shield_block_allowlist "
+                "WHERE workspace_id = :w AND removed_at IS NULL"
+            ),
+            {"w": workspace_id},
+        )
+        .scalars()
+        .all()
+    )
     nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
     for c in rows:
         try:
@@ -182,34 +189,42 @@ def _upsert(
         return 0
     ttl = TTL[type_]
     expires = now + ttl if ttl else None
-    ids = db.execute(
-        text(
-            "INSERT INTO sentinel_indicators "
-            "  (workspace_id, type, value, first_seen, last_seen, sighting_count, "
-            "   computed_confidence, expires_at) "
-            "SELECT :w, :t, v, :e, :e, 0, 'low', :x FROM unnest(CAST(:vals AS text[])) AS v "
-            "ON CONFLICT (workspace_id, type, value) DO UPDATE SET "
-            "  first_seen = LEAST(sentinel_indicators.first_seen, EXCLUDED.first_seen), "
-            "  last_seen = GREATEST(sentinel_indicators.last_seen, EXCLUDED.last_seen), "
-            "  expires_at = CASE WHEN EXCLUDED.expires_at IS NULL THEN NULL "
-            "    ELSE GREATEST(sentinel_indicators.expires_at, EXCLUDED.expires_at) END "
-            "RETURNING id"
-        ),
-        {"w": workspace_id, "t": type_, "e": now, "x": expires, "vals": values},
-    ).scalars().all()
+    ids = (
+        db.execute(
+            text(
+                "INSERT INTO sentinel_indicators "
+                "  (workspace_id, type, value, first_seen, last_seen, sighting_count, "
+                "   computed_confidence, expires_at) "
+                "SELECT :w, :t, v, :e, :e, 0, 'low', :x FROM unnest(CAST(:vals AS text[])) AS v "
+                "ON CONFLICT (workspace_id, type, value) DO UPDATE SET "
+                "  first_seen = LEAST(sentinel_indicators.first_seen, EXCLUDED.first_seen), "
+                "  last_seen = GREATEST(sentinel_indicators.last_seen, EXCLUDED.last_seen), "
+                "  expires_at = CASE WHEN EXCLUDED.expires_at IS NULL THEN NULL "
+                "    ELSE GREATEST(sentinel_indicators.expires_at, EXCLUDED.expires_at) END "
+                "RETURNING id"
+            ),
+            {"w": workspace_id, "t": type_, "e": now, "x": expires, "vals": values},
+        )
+        .scalars()
+        .all()
+    )
     if not ids:
         return 0
-    new_ids = db.execute(
-        text(
-            "INSERT INTO sentinel_sightings "
-            "  (workspace_id, indicator_id, source_kind, source_id, techniques, event_time) "
-            "SELECT :w, iid, :k, :f, '{}', :e FROM unnest(CAST(:iids AS uuid[])) AS iid "
-            "ON CONFLICT (workspace_id, indicator_id, source_id) "
-            "  WHERE source_kind = 'threat_feed' DO NOTHING "
-            "RETURNING indicator_id"
-        ),
-        {"w": workspace_id, "k": SOURCE_KIND, "f": feed_id, "e": now, "iids": ids},
-    ).scalars().all()
+    new_ids = (
+        db.execute(
+            text(
+                "INSERT INTO sentinel_sightings "
+                "  (workspace_id, indicator_id, source_kind, source_id, techniques, event_time) "
+                "SELECT :w, iid, :k, :f, '{}', :e FROM unnest(CAST(:iids AS uuid[])) AS iid "
+                "ON CONFLICT (workspace_id, indicator_id, source_id) "
+                "  WHERE source_kind = 'threat_feed' DO NOTHING "
+                "RETURNING indicator_id"
+            ),
+            {"w": workspace_id, "k": SOURCE_KIND, "f": feed_id, "e": now, "iids": ids},
+        )
+        .scalars()
+        .all()
+    )
     if new_ids:
         db.execute(
             text(
@@ -240,8 +255,14 @@ def _finish(
             "WHERE id = :id"
         ),
         {
-            "r": now, "s": status, "h": http_status or None, "n": entries, "c": recorded,
-            "e": error[:1000], "u": user_id, "id": feed_id,
+            "r": now,
+            "s": status,
+            "h": http_status or None,
+            "n": entries,
+            "c": recorded,
+            "e": error[:1000],
+            "u": user_id,
+            "id": feed_id,
         },  # fmt: skip
     )
 

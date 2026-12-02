@@ -339,7 +339,10 @@ def list_feeds(db: DB, ctx: WorkspaceContext = ws_permission(Permission.READ)) -
         row = rows.get(feed.slug)
         out.append(
             FeedOut(
-                slug=feed.slug, name=feed.name, description=feed.description, url=feed.url,
+                slug=feed.slug,
+                name=feed.name,
+                description=feed.description,
+                url=feed.url,
                 last_run_at=row.last_run_at if row else None,
                 last_status=row.last_status if row else None,
                 last_http_status=row.last_http_status if row else None,
@@ -353,9 +356,7 @@ def list_feeds(db: DB, ctx: WorkspaceContext = ws_permission(Permission.READ)) -
 
 
 @router.post("/feeds/{slug}/import", response_model=FeedImportOut)
-def import_feed(
-    slug: str, db: DB, ctx: WorkspaceContext = ws_permission(WORK)
-) -> FeedImportOut:
+def import_feed(slug: str, db: DB, ctx: WorkspaceContext = ws_permission(WORK)) -> FeedImportOut:
     """Import a feed now: fetch, normalize and record its indicators. Same trust model as a person
     entering indicators (step 3c). A fetch/HTTP error is reported, not raised."""
     if slug not in feeds_mod.FEEDS:
