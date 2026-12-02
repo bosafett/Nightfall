@@ -26,6 +26,7 @@ from nightfall.core.db.models import (
     IncidentEntry,
     IncidentItem,
     SentinelAssessment,
+    SentinelFeed,
     SentinelIndicator,
     SentinelSighting,
     ShieldBlock,
@@ -40,6 +41,8 @@ from nightfall.core.errors import not_found
 from nightfall.core.schemas import Model
 from nightfall.core.tenancy.deps import WorkspaceContext, ws_permission
 from nightfall.core.tenancy.permissions import Permission
+from nightfall.sentinel import feeds as feeds_mod
+from nightfall.shield.incident_routes import WORK
 from nightfall.warpath.catalogue import techniques as attack_catalogue
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}/sentinel", tags=["sentinel"])
@@ -294,3 +297,77 @@ def assess(
         **ctx.audit_kwargs(),
     )  # fmt: skip
     return _detail(db, ind)
+
+
+# --- Step 3d: external threat-feed ingestion (design 2026-12-sentinel-3d; migration 0032) --------
+
+
+class FeedOut(Model):
+    slug: str
+    name: str
+    description: str
+    url: str
+    last_run_at: datetime | None
+    last_status: str | None
+    last_http_status: int | None
+    last_entries: int
+    last_recorded: int
+    last_error: str
+    last_run_by: str | None
+
+
+class FeedImportOut(Model):
+    slug: str
+    status: str  # "ok" | "error"
+    http_status: int
+    entries: int  # candidate entries parsed (before guards)
+    recorded: int  # new sightings added
+    error: str
+
+
+@router.get("/feeds", response_model=list[FeedOut])
+def list_feeds(db: DB, ctx: WorkspaceContext = ws_permission(Permission.READ)) -> list[FeedOut]:
+    """The fixed catalogue of public threat-intel feeds, with this workspace's last-run status."""
+    rows = {
+        f.slug: f
+        for f in db.scalars(
+            select(SentinelFeed).where(SentinelFeed.workspace_id == ctx.workspace_id)
+        )
+    }
+    out = []
+    for feed in feeds_mod.FEEDS.values():
+        row = rows.get(feed.slug)
+        out.append(
+            FeedOut(
+                slug=feed.slug, name=feed.name, description=feed.description, url=feed.url,
+                last_run_at=row.last_run_at if row else None,
+                last_status=row.last_status if row else None,
+                last_http_status=row.last_http_status if row else None,
+                last_entries=row.last_entries if row else 0,
+                last_recorded=row.last_recorded if row else 0,
+                last_error=row.last_error if row else "",
+                last_run_by=_email(db, row.last_run_by_user_id) if row else None,
+            )  # fmt: skip
+        )
+    return out
+
+
+@router.post("/feeds/{slug}/import", response_model=FeedImportOut)
+def import_feed(
+    slug: str, db: DB, ctx: WorkspaceContext = ws_permission(WORK)
+) -> FeedImportOut:
+    """Import a feed now: fetch, normalize and record its indicators. Same trust model as a person
+    entering indicators (step 3c). A fetch/HTTP error is reported, not raised."""
+    if slug not in feeds_mod.FEEDS:
+        raise not_found("Feed not found.")
+    result = feeds_mod.import_feed(db, ctx.workspace_id, slug, now=utcnow(), user_id=ctx.user_id)
+    record(
+        db, "sentinel.feed_imported", entity_type="sentinel_feed", entity_id=None,
+        data={"slug": slug, "status": result.status, "http_status": result.http_status,
+              "entries": result.entries, "recorded": result.recorded, "error": result.error[:300]},
+        **ctx.audit_kwargs(),
+    )  # fmt: skip
+    return FeedImportOut(
+        slug=slug, status=result.status, http_status=result.http_status,
+        entries=result.entries, recorded=result.recorded, error=result.error,
+    )  # fmt: skip

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
-import type { Indicator } from "@/lib/api/types";
+import type { Feed, Indicator } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/format";
+import { can } from "@/lib/labels";
+import { membership } from "@/lib/workspace";
 import { assessmentLabel, confidenceTone } from "@/components/shield/labels";
+import { Feeds } from "@/components/shield/Feeds";
 import { Badge, DataTable, EmptyState, PageHeader, Panel } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "SENTINEL Indicators" };
@@ -14,7 +17,11 @@ export default async function SentinelPage({ params, searchParams }: {
   const { ws } = await params;
   const { status } = await searchParams;
   const all = status === "all";
-  const items = await apiGet<Indicator[]>(`/workspaces/${ws}/sentinel/indicators${all ? "?status=all" : ""}`);
+  const [items, feeds, me] = await Promise.all([
+    apiGet<Indicator[]>(`/workspaces/${ws}/sentinel/indicators${all ? "?status=all" : ""}`),
+    apiGet<Feed[]>(`/workspaces/${ws}/sentinel/feeds`),
+    membership(ws),
+  ]);
   return (
     <>
       <PageHeader title="SENTINEL Indicators"
@@ -41,6 +48,9 @@ export default async function SentinelPage({ params, searchParams }: {
             ))}
           </DataTable>
         )}
+      </Panel>
+      <Panel title="Threat-intel feeds" className="mt-6">
+        <Feeds ws={ws} feeds={feeds} canImport={can.editFindings(me.role)} />
       </Panel>
     </>
   );

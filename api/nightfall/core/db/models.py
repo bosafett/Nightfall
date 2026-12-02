@@ -1223,3 +1223,22 @@ class SentinelSighting(Base):
     techniques: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     event_time: Mapped[datetime]
     ingested_at: Mapped[datetime] = _created()
+
+
+class SentinelFeed(Base):
+    """SENTINEL step 3d (migration 0032): per-workspace bookkeeping for a public threat-intel feed.
+    One row per (workspace, feed slug); its id is the source_id that feed sightings point at. The
+    feed catalogue itself lives in nightfall/sentinel/feeds.py."""
+
+    __tablename__ = "sentinel_feeds"
+    id: Mapped[uuid.UUID] = _uuid_pk_col()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
+    slug: Mapped[str]
+    last_run_at: Mapped[datetime | None]
+    last_status: Mapped[str | None]
+    last_http_status: Mapped[int | None]
+    last_entries: Mapped[int] = mapped_column(server_default=text("0"))
+    last_recorded: Mapped[int] = mapped_column(server_default=text("0"))
+    last_error: Mapped[str] = mapped_column(server_default=text("''"))
+    last_run_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = _created()

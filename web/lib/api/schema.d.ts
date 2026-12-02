@@ -2076,6 +2076,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/sentinel/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Feeds
+         * @description The fixed catalogue of public threat-intel feeds, with this workspace's last-run status.
+         */
+        get: operations["list_feeds_api_workspaces__workspace_id__sentinel_feeds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/sentinel/feeds/{slug}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Feed
+         * @description Import a feed now: fetch, normalize and record its indicators. Same trust model as a person
+         *     entering indicators (step 3c). A fetch/HTTP error is reported, not raised.
+         */
+        post: operations["import_feed_api_workspaces__workspace_id__sentinel_feeds__slug__import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/sentinel/incidents/{incident_id}/correlation": {
         parameters: {
             query?: never;
@@ -4167,6 +4208,46 @@ export interface components {
              * @enum {string}
              */
             problem: "missing" | "hash_mismatch" | "size_mismatch";
+        };
+        /** FeedImportOut */
+        FeedImportOut: {
+            /** Entries */
+            entries: number;
+            /** Error */
+            error: string;
+            /** Http Status */
+            http_status: number;
+            /** Recorded */
+            recorded: number;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+        };
+        /** FeedOut */
+        FeedOut: {
+            /** Description */
+            description: string;
+            /** Last Entries */
+            last_entries: number;
+            /** Last Error */
+            last_error: string;
+            /** Last Http Status */
+            last_http_status: number | null;
+            /** Last Recorded */
+            last_recorded: number;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Run By */
+            last_run_by: string | null;
+            /** Last Status */
+            last_status: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Url */
+            url: string;
         };
         /** FindingDetail */
         FindingDetail: {
@@ -12384,6 +12465,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feeds_api_workspaces__workspace_id__sentinel_feeds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_feed_api_workspaces__workspace_id__sentinel_feeds__slug__import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedImportOut"];
                 };
             };
             /** @description Validation Error */

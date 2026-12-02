@@ -102,4 +102,6 @@ export type IntrusionAlert = S["IntrusionAlertOut"];
 export type HostView = S["HostOut"];
 export type Indicator = S["IndicatorOut"];
 export type IndicatorDetail = S["IndicatorDetailOut"];
+export type Feed = S["FeedOut"];
+export type FeedImport = S["FeedImportOut"];
 export type Correlation = S["CorrelationOut"];
