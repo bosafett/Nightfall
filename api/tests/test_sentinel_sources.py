@@ -99,8 +99,10 @@ def test_worker_may_only_add_aegis_sightings(client: TestClient, env: dict[str, 
     _changed_site(client, env)
     worker_engine = create_engine(WORKER_URL)
     with worker_engine.connect() as conn:
-        with pytest.raises(DBAPIError, match="permission denied"):  # it can't read sightings
-            conn.execute(text("SELECT count(*) FROM sentinel_sightings"))
+        # Migration 0033 lets it read only the feed upsert's arbiter/returned columns
+        # (workspace_id, indicator_id, source_id, source_kind); sighting content stays denied.
+        with pytest.raises(DBAPIError, match="permission denied"):
+            conn.execute(text("SELECT event_time FROM sentinel_sightings"))
         conn.rollback()
         alert_id = conn.execute(text("SELECT id FROM alerts LIMIT 1")).scalar_one()
         ind = conn.execute(text("SELECT id FROM sentinel_indicators LIMIT 1")).scalar_one()

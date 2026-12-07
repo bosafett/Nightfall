@@ -1,7 +1,7 @@
 # SENTINEL step 3e — scheduled threat-feed auto-refresh
 
-_Design (scoping), 2026-12-07. Follow-up to step 3d (`docs/designs/2026-12-sentinel-3d-threat-feeds.md`,
-migration 0032). Not yet built; no migration written. Proposes migration 0033 (held)._
+_Design + as-built, 2026-12-07. Follow-up to step 3d (`docs/designs/2026-12-sentinel-3d-threat-feeds.md`,
+migration 0032). Built; migration 0033 (held for owner approval before it is pushed)._
 
 ## 1. Why
 
@@ -23,12 +23,17 @@ scopes that follow-up: the role decision, the schedule, and the small surface it
 - `nightfall_worker` is created `NOBYPASSRLS` (`cli.py`), so it is subject to row-level security —
   tenant isolation holds as long as the run sets workspace context (`set_workspace_context`), exactly
   as `schedule()` already does per authorization.
-- Migration 0028 grants the SENTINEL tables **only to `nightfall_app`**; 0032 does the same for
-  `sentinel_feeds`. The worker can read none of it and write none of it. `import_feed` therefore
-  cannot run in the worker as the code stands.
+- What the worker **already** has (migration 0029, the AEGIS path): full column-scoped write of
+  `sentinel_indicators` (SELECT/INSERT/UPDATE) and `INSERT` on `sentinel_sightings`, each with a
+  `USING (true)` worker policy or the per-tenant policy. So the indicator half of `import_feed`
+  already works in the worker.
+- What it was **missing**: anything on `sentinel_feeds` (new in 0032, app-only), `SELECT` on the
+  SHIELD allow-list (the `ip_value` guard reads it), and enough `SELECT` on `sentinel_sightings` for
+  the feed upsert's `ON CONFLICT … RETURNING` (0029 gave the worker `INSERT` only, deliberately no
+  read). `import_feed` therefore could not run in the worker as the code stood.
 
-So the whole of 3e reduces to one decision — **how the worker gets exactly the writes `import_feed`
-needs, and nothing more** — plus a thin scheduling loop that mirrors `schedule()`.
+So the whole of 3e reduces to one decision — **how the worker gets exactly the extra reads/writes
+`import_feed` needs, and nothing more** — plus a thin scheduling loop that mirrors `schedule()`.
 
 ## 3. The role decision
 
@@ -48,23 +53,31 @@ auto-imported row can never reach `malicious` without a person's assessment (sti
 `nf_sentinel_assess`); and the partial unique index from 0032 caps a feed at one sighting per
 indicator, so a runaway refresh cannot inflate counts or bloat the table.
 
-**Grants to add (migration 0033, held):**
+**Grants added (migration 0033, held) — only the gaps on top of 0029:**
 
 ```
-GRANT SELECT ON shield_block_allowlist TO nightfall_worker;
+-- sentinel_feeds: list due feeds across workspaces (one cross-tenant SELECT, like
+-- monitor_authorizations_worker), then import each with that feed's workspace context set.
+CREATE POLICY sentinel_feeds_worker ON sentinel_feeds TO nightfall_worker USING (true) WITH CHECK (true);
 GRANT SELECT ON sentinel_feeds TO nightfall_worker;
+GRANT INSERT (workspace_id, slug) ON sentinel_feeds TO nightfall_worker;  -- _feed_row_id's get-or-create
 GRANT UPDATE (last_run_at, last_status, last_http_status, last_entries, last_recorded,
               last_error, last_run_by_user_id) ON sentinel_feeds TO nightfall_worker;
-GRANT SELECT ON sentinel_indicators TO nightfall_worker;
-GRANT INSERT (id, workspace_id, type, value, first_seen, last_seen, sighting_count,
-              computed_confidence, expires_at) ON sentinel_indicators TO nightfall_worker;
-GRANT UPDATE (first_seen, last_seen, sighting_count, computed_confidence, expires_at)
-  ON sentinel_indicators TO nightfall_worker;
-GRANT SELECT, INSERT ON sentinel_sightings TO nightfall_worker;
+
+-- The feed upsert is INSERT … ON CONFLICT (workspace_id, indicator_id, source_id)
+-- WHERE source_kind='threat_feed' DO NOTHING RETURNING indicator_id. That needs SELECT on exactly
+-- the arbiter + predicate + returned columns — nothing else. Content columns (event_time,
+-- techniques, sensor_id, …) stay unreadable to the worker. (INSERT was already granted in 0029.)
+GRANT SELECT (workspace_id, indicator_id, source_id, source_kind) ON sentinel_sightings TO nightfall_worker;
+
+GRANT SELECT ON shield_block_allowlist TO nightfall_worker;  -- the ip_value guard
 ```
 
-The worker is **not** granted `INSERT` on `sentinel_feeds` or `UPDATE (auto_refresh)`: feed rows and
-the opt-in are created by the operator in the app role (§5), never by the background run.
+The indicator writes are **not** re-granted — 0029 already covers them. The worker is **not**
+granted `UPDATE (auto_refresh)`: the opt-in is set by the operator in the app role (§5). The
+narrower `SELECT` on four sighting columns (rather than full `SELECT`) was confirmed by testing the
+exact upsert statement: the `ON CONFLICT` partial-index inference reads the arbiter and predicate
+columns, and that is all the worker can see.
 
 ## 4. Schedule model
 
@@ -122,13 +135,18 @@ Per-feed custom intervals; operator-supplied feed URLs or keys; key'd feeds (OTX
 whose format isn't verified here; any attacker-facing surface. Auto-refresh adds **cadence only** —
 same fixed catalogue, same guards, same low confidence, same manual path still available.
 
-## 8. Work summary (when built)
+## 8. As-built
 
-1. Migration 0033 (held): `auto_refresh` column + the §3 worker grants + the §5 app grants.
-2. `sentinel/feeds.py`: `refresh_due_feeds(sessions, now)`; wire into the cron handler in `main.py`.
+1. Migration 0033 (held): `auto_refresh` column; app `UPDATE (auto_refresh)`; the §3 worker grants
+   and `sentinel_feeds_worker` policy.
+2. `sentinel/feeds.py`: `REFRESH_EVERY = 20h`, `MAX_FEEDS_PER_RUN = 50`, `set_auto_refresh(...)`,
+   `refresh_due_feeds(sessions, now)`. `serverless.refresh_feeds()` + the cron handler in `main.py`
+   now return `feeds_refreshed`.
 3. `sentinel/routes.py`: `POST /feeds/{slug}/auto_refresh` (`MONITORS_MANAGE`); `auto_refresh` on
-   `FeedOut`.
-4. `web`: owner-only toggle in `Feeds.tsx`; regenerate OpenAPI + schema.
-5. Tests: worker can import under its new grants and RLS; a non-owner is 403 on the toggle; a due
-   feed refreshes and a within-throttle one is skipped; one failing feed doesn't stop the rest;
-   confidence stays `low`; tenant isolation of the scheduled run.
+   `FeedOut`; a `threat_feed` branch in the sighting description so feed sightings read nicely.
+4. `web`: owner-only "Auto-refresh daily" toggle in `Feeds.tsx`; OpenAPI + `schema.d.ts`
+   regenerated.
+5. Tests (`tests/test_sentinel_feeds.py`): owner-only toggle (admin 403), unknown feed 404, a due
+   feed imported by the **worker role** under its 0033 grants + RLS (null `last_run_by`), the 20h
+   throttle, and feeds not opted in skipped. `tests/test_sentinel_sources.py` updated for the
+   narrowed sighting read. Full API suite 581 passed; web typecheck/lint/48 vitest green.

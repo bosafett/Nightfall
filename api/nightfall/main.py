@@ -181,10 +181,15 @@ _cron_auth._nf_authz = True  # type: ignore[attr-defined]  # marker checked by t
 def cron_drain() -> dict[str, int]:
     if not get_settings().on_demand_worker:
         raise HTTPException(status_code=404)
-    from nightfall.serverless import drain, schedule_monitors
+    from nightfall.serverless import drain, refresh_feeds, schedule_monitors
 
     queued = schedule_monitors()  # SHIELD: due scheduled checks first, then the queue
-    return {"scheduled": queued, "processed": drain(budget_seconds=45.0, max_jobs=10)}
+    refreshed = refresh_feeds()  # SENTINEL: due auto-refresh threat-intel feeds
+    return {
+        "scheduled": queued,
+        "feeds_refreshed": refreshed,
+        "processed": drain(budget_seconds=45.0, max_jobs=10),
+    }
 
 
 ROUTERS = (

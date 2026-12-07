@@ -1241,4 +1241,5 @@ class SentinelFeed(Base):
     last_recorded: Mapped[int] = mapped_column(server_default=text("0"))
     last_error: Mapped[str] = mapped_column(server_default=text("''"))
     last_run_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    auto_refresh: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = _created()

@@ -168,6 +168,11 @@ def _describe(db: Session, s: SentinelSighting) -> tuple[str, uuid.UUID | None]:
         e = db.get(IncidentEntry, s.source_id)
         if e is not None:
             return "Entered by a person on an incident", e.incident_id
+    elif s.source_kind == "threat_feed":
+        f = db.get(SentinelFeed, s.source_id)
+        if f is not None:
+            name = feeds_mod.FEEDS[f.slug].name if f.slug in feeds_mod.FEEDS else f.slug
+            return f"Threat feed: {name}", None
     return f"{s.source_kind} (source no longer available)", None
 
 
@@ -314,6 +319,7 @@ class FeedOut(Model):
     last_recorded: int
     last_error: str
     last_run_by: str | None
+    auto_refresh: bool
 
 
 class FeedImportOut(Model):
@@ -325,6 +331,35 @@ class FeedImportOut(Model):
     error: str
 
 
+class FeedAutoRefreshIn(Model):
+    enabled: bool
+
+
+def _feed_out(db: Session, feed: feeds_mod.FeedDef, row: SentinelFeed | None) -> FeedOut:
+    return FeedOut(
+        slug=feed.slug,
+        name=feed.name,
+        description=feed.description,
+        url=feed.url,
+        last_run_at=row.last_run_at if row else None,
+        last_status=row.last_status if row else None,
+        last_http_status=row.last_http_status if row else None,
+        last_entries=row.last_entries if row else 0,
+        last_recorded=row.last_recorded if row else 0,
+        last_error=row.last_error if row else "",
+        last_run_by=_email(db, row.last_run_by_user_id) if row else None,
+        auto_refresh=row.auto_refresh if row else False,
+    )  # fmt: skip
+
+
+def _feed_row(db: Session, ctx: WorkspaceContext, slug: str) -> SentinelFeed | None:
+    return db.scalar(
+        select(SentinelFeed).where(
+            SentinelFeed.workspace_id == ctx.workspace_id, SentinelFeed.slug == slug
+        )
+    )
+
+
 @router.get("/feeds", response_model=list[FeedOut])
 def list_feeds(db: DB, ctx: WorkspaceContext = ws_permission(Permission.READ)) -> list[FeedOut]:
     """The fixed catalogue of public threat-intel feeds, with this workspace's last-run status."""
@@ -334,25 +369,7 @@ def list_feeds(db: DB, ctx: WorkspaceContext = ws_permission(Permission.READ)) -
             select(SentinelFeed).where(SentinelFeed.workspace_id == ctx.workspace_id)
         )
     }
-    out = []
-    for feed in feeds_mod.FEEDS.values():
-        row = rows.get(feed.slug)
-        out.append(
-            FeedOut(
-                slug=feed.slug,
-                name=feed.name,
-                description=feed.description,
-                url=feed.url,
-                last_run_at=row.last_run_at if row else None,
-                last_status=row.last_status if row else None,
-                last_http_status=row.last_http_status if row else None,
-                last_entries=row.last_entries if row else 0,
-                last_recorded=row.last_recorded if row else 0,
-                last_error=row.last_error if row else "",
-                last_run_by=_email(db, row.last_run_by_user_id) if row else None,
-            )  # fmt: skip
-        )
-    return out
+    return [_feed_out(db, feed, rows.get(feed.slug)) for feed in feeds_mod.FEEDS.values()]
 
 
 @router.post("/feeds/{slug}/import", response_model=FeedImportOut)
@@ -372,3 +389,24 @@ def import_feed(slug: str, db: DB, ctx: WorkspaceContext = ws_permission(WORK)) 
         slug=slug, status=result.status, http_status=result.http_status,
         entries=result.entries, recorded=result.recorded, error=result.error,
     )  # fmt: skip
+
+
+@router.post("/feeds/{slug}/auto_refresh", response_model=FeedOut)
+def set_feed_auto_refresh(
+    slug: str,
+    body: FeedAutoRefreshIn,
+    db: DB,
+    ctx: WorkspaceContext = ws_permission(Permission.MONITORS_MANAGE),
+) -> FeedOut:
+    """Owner-only: turn the daily scheduled refresh on or off for one feed (the same permission as a
+    SHIELD standing authorization). Creates the feed's bookkeeping row if it was never imported;
+    does not import now — the next daily cron picks it up."""
+    if slug not in feeds_mod.FEEDS:
+        raise not_found("Feed not found.")
+    feeds_mod.set_auto_refresh(db, ctx.workspace_id, slug, body.enabled)
+    record(
+        db, "sentinel.feed_auto_refresh_set", entity_type="sentinel_feed", entity_id=None,
+        data={"slug": slug, "enabled": body.enabled},
+        **ctx.audit_kwargs(),
+    )  # fmt: skip
+    return _feed_out(db, feeds_mod.FEEDS[slug], _feed_row(db, ctx, slug))

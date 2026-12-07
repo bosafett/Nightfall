@@ -3231,6 +3231,20 @@
         "title": "Failure",
         "type": "object"
       },
+      "FeedAutoRefreshIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "FeedAutoRefreshIn",
+        "type": "object"
+      },
       "FeedImportOut": {
         "additionalProperties": false,
         "properties": {
@@ -3273,6 +3287,10 @@
       "FeedOut": {
         "additionalProperties": false,
         "properties": {
+          "auto_refresh": {
+            "title": "Auto Refresh",
+            "type": "boolean"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -3358,7 +3376,8 @@
           "last_entries",
           "last_recorded",
           "last_error",
-          "last_run_by"
+          "last_run_by",
+          "auto_refresh"
         ],
         "title": "FeedOut",
         "type": "object"
@@ -21071,6 +21090,69 @@
           }
         },
         "summary": "List Feeds",
+        "tags": [
+          "sentinel"
+        ]
+      }
+    },
+    "/api/workspaces/{workspace_id}/sentinel/feeds/{slug}/auto_refresh": {
+      "post": {
+        "description": "Owner-only: turn the daily scheduled refresh on or off for one feed (the same permission as a\nSHIELD standing authorization). Creates the feed's bookkeeping row if it was never imported;\ndoes not import now \u2014 the next daily cron picks it up.",
+        "operationId": "set_feed_auto_refresh_api_workspaces__workspace_id__sentinel_feeds__slug__auto_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedAutoRefreshIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Feed Auto Refresh",
         "tags": [
           "sentinel"
         ]

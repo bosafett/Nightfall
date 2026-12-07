@@ -10,15 +10,18 @@ touched — feeds.fetch is monkeypatched.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from nightfall.core.clock import utcnow
 from nightfall.core.db.models import Role
 from nightfall.sentinel import feeds
 from tests.conftest import Factory, Member, audit_actions, use
+from tests.phase3_helpers import make_worker
 
 GLOBAL_A = "1.2.3.4"
 GLOBAL_B = "8.8.8.8"
@@ -158,6 +161,78 @@ def test_audit_trail(
     _patch(monkeypatch, 200, _feodo(GLOBAL_A))
     client.post(f"{base}/feeds/{FEODO}/import")
     assert "sentinel.feed_imported" in audit_actions(owner_db)
+
+
+# --- Step 3e: scheduled auto-refresh (design 2026-12-sentinel-3e; migration 0033) ---------------
+
+
+def test_auto_refresh_toggle_is_owner_only(client: TestClient, factory: Factory) -> None:
+    ws = factory.workspace()
+    admin = factory.sign_in(factory.member(ws, Role.ADMIN), mfa_verified=True)
+    use(client, admin)
+    base = f"/api/workspaces/{ws}/sentinel"
+    # an admin may import (WORK) but not manage the standing auto-refresh (owner only)
+    assert (
+        client.post(f"{base}/feeds/{FEODO}/auto_refresh", json={"enabled": True}).status_code == 403
+    )
+    owner = factory.sign_in(factory.member(ws, Role.OWNER), mfa_verified=True)
+    use(client, owner)
+    r = client.post(f"{base}/feeds/{FEODO}/auto_refresh", json={"enabled": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["auto_refresh"] is True
+    listed = {f["slug"]: f for f in client.get(f"{base}/feeds").json()}
+    assert listed[FEODO]["auto_refresh"] is True and listed[C2INTEL]["auto_refresh"] is False
+
+
+def test_auto_refresh_unknown_feed_is_404(client: TestClient, factory: Factory) -> None:
+    _, base = _owner(client, factory)
+    r = client.post(f"{base}/feeds/not_a_feed/auto_refresh", json={"enabled": True})
+    assert r.status_code == 404
+
+
+def test_scheduled_refresh_imports_due_feeds_as_the_worker(
+    client: TestClient, factory: Factory, owner_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, base = _owner(client, factory)
+    assert (
+        client.post(f"{base}/feeds/{FEODO}/auto_refresh", json={"enabled": True}).status_code == 200
+    )
+    _patch(monkeypatch, 200, _feodo(GLOBAL_A, PRIVATE))
+    # the worker role (not the app) does the write, under its 0033 grants + RLS
+    assert feeds.refresh_due_feeds(make_worker().sessions, utcnow()) == 1
+    assert set(_indicators(owner_db)) == {GLOBAL_A}  # private still skipped by ip_value
+    row = owner_db.execute(
+        text(
+            "SELECT last_status, last_recorded, last_run_by_user_id "
+            "FROM sentinel_feeds WHERE slug = :s"
+        ),
+        {"s": FEODO},
+    ).one()
+    assert row.last_status == "ok" and row.last_recorded == 1
+    assert row.last_run_by_user_id is None  # a scheduled run, no human
+
+
+def test_scheduled_refresh_respects_the_throttle(
+    client: TestClient, factory: Factory, owner_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, base = _owner(client, factory)
+    client.post(f"{base}/feeds/{FEODO}/auto_refresh", json={"enabled": True})
+    _patch(monkeypatch, 200, _feodo(GLOBAL_A))
+    now = utcnow()
+    assert feeds.refresh_due_feeds(make_worker().sessions, now) == 1
+    assert feeds.refresh_due_feeds(make_worker().sessions, now) == 0  # within REFRESH_EVERY
+    assert feeds.refresh_due_feeds(make_worker().sessions, now + timedelta(hours=21)) == 1
+
+
+def test_scheduled_refresh_skips_feeds_not_opted_in(
+    client: TestClient, factory: Factory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, base = _owner(client, factory)
+    _patch(monkeypatch, 200, _feodo(GLOBAL_A))
+    client.post(
+        f"{base}/feeds/{FEODO}/import"
+    )  # a manual import creates the row but not the opt-in
+    assert feeds.refresh_due_feeds(make_worker().sessions, utcnow()) == 0
 
 
 def test_parsers() -> None:

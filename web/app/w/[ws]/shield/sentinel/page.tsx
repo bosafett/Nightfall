@@ -50,7 +50,7 @@ export default async function SentinelPage({ params, searchParams }: {
         )}
       </Panel>
       <Panel title="Threat-intel feeds" className="mt-6">
-        <Feeds ws={ws} feeds={feeds} canImport={can.editFindings(me.role)} />
+        <Feeds ws={ws} feeds={feeds} canImport={can.editFindings(me.role)} canManage={me.role === "owner"} />
       </Panel>
     </>
   );

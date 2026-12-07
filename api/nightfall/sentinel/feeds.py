@@ -22,7 +22,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 from sqlalchemy import text
@@ -37,6 +37,12 @@ TIMEOUT = 20.0
 MAX_BODY = 16 * 1024 * 1024
 MAX_ENTRIES = 5000
 SOURCE_KIND = "threat_feed"
+REFRESH_EVERY = timedelta(
+    hours=20
+)  # a daily cron with a sub-day throttle: a manual run suppresses it
+MAX_FEEDS_PER_RUN = (
+    50  # a bound so one cron tick stays inside its budget; not a live limit at scale
+)
 
 Entry = tuple[str, str]  # (indicator type, raw value)
 
@@ -314,3 +320,44 @@ def import_feed(
         recorded=recorded, error="", now=now, user_id=user_id,
     )  # fmt: skip
     return ImportResult("ok", http_status, len(entries), recorded, "")
+
+
+def set_auto_refresh(db: Session, workspace_id: uuid.UUID, slug: str, enabled: bool) -> None:
+    """Owner opt-in for the daily scheduled refresh (app role). Creates the feed's bookkeeping row
+    if the feed was never imported; does not import now."""
+    _feed_row_id(db, workspace_id, slug)
+    db.execute(
+        text("UPDATE sentinel_feeds SET auto_refresh = :v WHERE workspace_id = :w AND slug = :s"),
+        {"v": enabled, "w": workspace_id, "s": slug},
+    )
+
+
+def refresh_due_feeds(sessions: Callable[[], Session], now: datetime) -> int:
+    """Worker role, called by the daily cron after the monitors are scheduled. Imports every feed
+    whose auto_refresh is on and whose last run is older than REFRESH_EVERY, each in its own
+    transaction with that feed's workspace context. import_feed records a fetch/HTTP error on the
+    row instead of raising, and the per-feed guard here stops any other failure from halting the
+    rest. Returns how many feeds were refreshed."""
+    from nightfall.core.db.session import set_workspace_context
+
+    with sessions() as db:
+        due = db.execute(
+            text(
+                "SELECT workspace_id, slug FROM sentinel_feeds "
+                "WHERE auto_refresh AND slug = ANY(:slugs) "
+                "  AND (last_run_at IS NULL OR last_run_at < :cutoff) "
+                "ORDER BY last_run_at NULLS FIRST LIMIT :cap"
+            ),
+            {"slugs": list(FEEDS), "cutoff": now - REFRESH_EVERY, "cap": MAX_FEEDS_PER_RUN},
+        ).all()
+    done = 0
+    for workspace_id, slug in due:
+        try:
+            with sessions() as db:
+                set_workspace_context(db, workspace_id)
+                import_feed(db, workspace_id, slug, now=now, user_id=None)
+                db.commit()
+            done += 1
+        except Exception:  # one feed's failure must not stop the others
+            log.exception("SENTINEL scheduled refresh failed for %s / %s", workspace_id, slug)
+    return done

@@ -12,13 +12,26 @@ import { Alert, Badge, Button } from "@/components/ui/primitives";
  * indicator by hand. The ip_value guards still apply (the operator's own, allow-listed and
  * non-routable addresses never become indicators), and feed indicators stay low-confidence until a
  * person assesses them. The API enforces the permission; this only hides the button a role can't use. */
-export function Feeds({ ws, feeds, canImport }: { ws: string; feeds: Feed[]; canImport: boolean }) {
+export function Feeds({ ws, feeds, canImport, canManage }: { ws: string; feeds: Feed[]; canImport: boolean; canManage: boolean }) {
   const { busy, error, run } = useAction();
   const [result, setResult] = useState<Record<string, FeedImport>>({});
+  const [autoRefresh, setAutoRefresh] = useState<Record<string, boolean>>(
+    () => Object.fromEntries(feeds.map((f) => [f.slug, f.auto_refresh])),
+  );
 
   async function importFeed(slug: string) {
     const r = await run(() => api<FeedImport>(`/workspaces/${ws}/sentinel/feeds/${slug}/import`, { method: "POST" }));
     if (r) setResult((prev) => ({ ...prev, [slug]: r }));
+  }
+
+  async function toggleAutoRefresh(slug: string, enabled: boolean) {
+    const r = await run(() =>
+      api<Feed>(`/workspaces/${ws}/sentinel/feeds/${slug}/auto_refresh`, {
+        method: "POST",
+        body: { enabled },
+      }),
+    );
+    if (r) setAutoRefresh((prev) => ({ ...prev, [slug]: r.auto_refresh }));
   }
 
   return (
@@ -38,11 +51,25 @@ export function Feeds({ ws, feeds, canImport }: { ws: string; feeds: Feed[]; can
                 <span className="font-medium">{f.name}</span>
                 {f.last_status === "ok" && <Badge tone="green">OK</Badge>}
                 {f.last_status === "error" && <Badge tone="crimson">Error</Badge>}
-                {canImport && (
-                  <Button className="ml-auto" variant="secondary" disabled={busy} onClick={() => importFeed(f.slug)}>
-                    {busy ? "Importing…" : "Import now"}
-                  </Button>
-                )}
+                {autoRefresh[f.slug] && <Badge tone="gray">Auto-refresh daily</Badge>}
+                <div className="ml-auto flex items-center gap-2">
+                  {canManage && (
+                    <label className="flex items-center gap-1.5 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        checked={autoRefresh[f.slug] ?? false}
+                        disabled={busy}
+                        onChange={(e) => toggleAutoRefresh(f.slug, e.target.checked)}
+                      />
+                      Auto-refresh daily
+                    </label>
+                  )}
+                  {canImport && (
+                    <Button variant="secondary" disabled={busy} onClick={() => importFeed(f.slug)}>
+                      {busy ? "Importing…" : "Import now"}
+                    </Button>
+                  )}
+                </div>
               </div>
               <p className="mt-1 text-xs text-muted">{f.description}</p>
               <p className="mt-1 font-mono text-xs text-muted tabular">

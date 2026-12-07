@@ -2096,6 +2096,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/sentinel/feeds/{slug}/auto_refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Feed Auto Refresh
+         * @description Owner-only: turn the daily scheduled refresh on or off for one feed (the same permission as a
+         *     SHIELD standing authorization). Creates the feed's bookkeeping row if it was never imported;
+         *     does not import now — the next daily cron picks it up.
+         */
+        post: operations["set_feed_auto_refresh_api_workspaces__workspace_id__sentinel_feeds__slug__auto_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/sentinel/feeds/{slug}/import": {
         parameters: {
             query?: never;
@@ -4209,6 +4231,11 @@ export interface components {
              */
             problem: "missing" | "hash_mismatch" | "size_mismatch";
         };
+        /** FeedAutoRefreshIn */
+        FeedAutoRefreshIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** FeedImportOut */
         FeedImportOut: {
             /** Entries */
@@ -4226,6 +4253,8 @@ export interface components {
         };
         /** FeedOut */
         FeedOut: {
+            /** Auto Refresh */
+            auto_refresh: boolean;
             /** Description */
             description: string;
             /** Last Entries */
@@ -12496,6 +12525,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_feed_auto_refresh_api_workspaces__workspace_id__sentinel_feeds__slug__auto_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedAutoRefreshIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
                 };
             };
             /** @description Validation Error */

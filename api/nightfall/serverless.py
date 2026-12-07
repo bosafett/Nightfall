@@ -169,3 +169,19 @@ def schedule_monitors() -> int:
             _worker = build_worker()
         sessions = _worker.sessions
     return schedule(sessions, utcnow())
+
+
+def refresh_feeds() -> int:
+    """SENTINEL: refresh the auto-refresh threat-intel feeds that are due (worker role). Called by
+    the daily cron after the monitors are scheduled; returns how many feeds were refreshed."""
+    global _worker
+    from nightfall.core.clock import utcnow
+    from nightfall.sentinel.feeds import refresh_due_feeds
+
+    with _worker_lock:
+        if _worker is None:
+            from nightfall.recon.worker import build_worker
+
+            _worker = build_worker()
+        sessions = _worker.sessions
+    return refresh_due_feeds(sessions, utcnow())
