@@ -4,6 +4,10 @@ import { Icon } from "./Icon";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+/** Lit instrument-panel depth: hairline top highlight + a soft drop shadow.
+ *  Shared by Panel, the KPI tiles and loading ghosts so surfaces read alike. */
+export const lit = "shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_3px_rgba(0,0,0,0.45)]";
+
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const variants: Record<Variant, string> = {
   primary: "bg-crimson-strong text-white hover:bg-crimson border-transparent",
@@ -24,13 +28,7 @@ export function LinkButton({ variant = "secondary", className, ...props }: Compo
 
 export function Panel({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section
-      className={cx(
-        "rounded-lg border border-border bg-surface",
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_3px_rgba(0,0,0,0.45)]",
-        className,
-      )}
-    >
+    <section className={cx("rounded-lg border border-border bg-surface", lit, className)}>
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3">
           <h2 className="text-base font-semibold tracking-wide">{title}</h2>

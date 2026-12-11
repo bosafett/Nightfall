@@ -3,7 +3,7 @@ import type { AssessmentItem, Finding, Overview, OverviewWindow } from "@/lib/ap
 import { formatRelative } from "@/lib/format";
 import { assessmentTypeLabel } from "@/lib/labels";
 import { Icon } from "@/components/ui/Icon";
-import { Panel, cx } from "@/components/ui/primitives";
+import { Panel, cx, lit } from "@/components/ui/primitives";
 import { ProjectStatusBadge } from "@/components/registry/StatusBadge";
 import { SeverityBadge, StatusBadge } from "@/components/findings/Badges";
 import { SEVERITIES } from "@/lib/labels";
@@ -33,8 +33,8 @@ type KpiProps = { label: string; icon: Parameters<typeof Icon>[0]["name"]; tone:
 export function KpiCard(props: KpiProps) {
   const unavailable = "unavailablePhase" in props;
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4" data-testid={`kpi-${props.label}`}>
-      <span className={cx("grid size-12 shrink-0 place-items-center rounded-full border", unavailable ? "border-border-strong text-faint" : props.tone)}>
+    <div className={cx("flex items-center gap-4 rounded-lg border border-border bg-surface p-4", lit)} data-testid={`kpi-${props.label}`}>
+      <span className={cx("grid size-12 shrink-0 place-items-center rounded-full border", unavailable ? "border-border-strong text-faint" : cx(props.tone, "shadow-[0_0_16px_-5px_currentColor]"))}>
         <Icon name={props.icon} className="size-6" />
       </span>
       <div className="min-w-0">
