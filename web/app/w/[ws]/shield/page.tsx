@@ -7,7 +7,7 @@ import { can } from "@/lib/labels";
 import { membership } from "@/lib/workspace";
 import { AlertList } from "@/components/shield/AlertList";
 import { severityTone } from "@/components/shield/labels";
-import { Alert, Badge, PageHeader, Panel } from "@/components/ui/primitives";
+import { Alert, Badge, PageHeader, Panel, lit } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "AEGIS Overview" };
 
@@ -23,7 +23,7 @@ export default async function AegisOverview({ params }: { params: Promise<{ ws: 
       )}
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="open-alerts">
         {(["critical", "high", "medium", "low", "info"] as const).map((s) => (
-          <div key={s} className="rounded-lg border border-border bg-surface p-3">
+          <div key={s} className={`rounded-lg border border-border bg-surface p-3 ${lit}`}>
             <Badge tone={severityTone[s] ?? "gray"}>{s}</Badge>
             <p className="mt-1 text-2xl font-semibold tabular">{o.open_alerts[s] ?? 0}</p>
             <p className="text-xs text-muted">open</p>

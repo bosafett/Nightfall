@@ -53,6 +53,39 @@ export function GhostTable({ cols, rows = 7 }: { cols: number; rows?: number }) 
   );
 }
 
+const cardCols: Record<number, string> = {
+  1: "",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-2 lg:grid-cols-3",
+  4: "sm:grid-cols-2 lg:grid-cols-4",
+  5: "sm:grid-cols-3 lg:grid-cols-5",
+};
+
+/** Panel-grid pages (overviews, settings sections, card decks). */
+export function GhostCards({ count = 4, cols = 2 }: { count?: number; cols?: number }) {
+  return (
+    <div className={cx("grid gap-4", cardCols[cols] ?? cardCols[2])}>
+      {Array.from({ length: count }).map((_, i) => (
+        <Panel key={i}>
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="mt-3.5 h-3 w-full" />
+          <Skeleton className="mt-2 h-3 w-5/6" />
+          <Skeleton className="mt-2 h-3 w-2/3" />
+        </Panel>
+      ))}
+    </div>
+  );
+}
+
+/** Canvas pages (attack graph, intelligence graph): one large plate. */
+export function GhostGraph() {
+  return (
+    <Panel>
+      <Skeleton className="h-[26rem] w-full" />
+    </Panel>
+  );
+}
+
 export function GhostFeed({ rows = 6 }: { rows?: number }) {
   return (
     <Panel>

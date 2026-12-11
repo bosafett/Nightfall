@@ -83,7 +83,7 @@ export function SecondaryMetrics({ overview }: { overview: Overview }) {
   return (
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="secondary-metrics">
       {items.map(([label, value, border]) => (
-        <div key={label} className={cx("flex items-baseline justify-between gap-2 rounded-md border bg-surface px-3 py-2", border || "border-border")}>
+        <div key={label} className={cx("flex items-baseline justify-between gap-2 rounded-md border bg-surface px-3 py-2", lit, border || "border-border")}>
           <dt className="truncate text-xs text-muted">{label}</dt>
           <dd className="font-mono text-lg tabular">{value}</dd>
         </div>

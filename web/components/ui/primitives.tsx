@@ -129,7 +129,7 @@ export function Select(props: ComponentProps<"select">) {
 export function DataTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="-mx-4 overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-sm">
+      <table className="w-full min-w-[560px] text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-surface-2/50">
         <thead className="text-xs uppercase tracking-wider text-muted">
           <tr>{head.map((h) => <th key={h} scope="col" className="px-4 py-2 font-medium">{h}</th>)}</tr>
         </thead>
