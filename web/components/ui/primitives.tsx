@@ -24,7 +24,13 @@ export function LinkButton({ variant = "secondary", className, ...props }: Compo
 
 export function Panel({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-lg border border-border bg-surface", className)}>
+    <section
+      className={cx(
+        "rounded-lg border border-border bg-surface",
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_3px_rgba(0,0,0,0.45)]",
+        className,
+      )}
+    >
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3">
           <h2 className="text-base font-semibold tracking-wide">{title}</h2>
@@ -74,7 +80,12 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 export function StatusDot({ ok }: { ok: boolean }) {
-  return <span aria-hidden="true" className={cx("inline-block size-2 rounded-full", ok ? "bg-green" : "bg-crimson")} />;
+  return (
+    <span aria-hidden="true" className="relative inline-grid size-2 place-items-center align-middle">
+      {ok && <span className="nf-live-ring absolute size-2 rounded-full bg-green/60" />}
+      <span className={cx("size-2 rounded-full", ok ? "bg-green" : "bg-crimson")} />
+    </span>
+  );
 }
 
 export function Alert({ tone = "crimson", children }: { tone?: "crimson" | "yellow" | "green" | "blue"; children: ReactNode }) {
@@ -87,7 +98,7 @@ export function Alert({ tone = "crimson", children }: { tone?: "crimson" | "yell
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded bg-surface-2", className)} />;
+  return <div className={cx("nf-skeleton rounded", className)} />;
 }
 
 const fieldCls =

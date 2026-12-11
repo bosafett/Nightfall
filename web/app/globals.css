@@ -48,6 +48,42 @@
   }
 }
 
+/* Motion language — "a console that's always watching".
+   Two ambient motions only: the scan-sweep ghost loader and the live-status
+   ring. Both collapse to static under prefers-reduced-motion. */
+@keyframes nf-shimmer {
+  to { background-position: -100% 0; }
+}
+@keyframes nf-ping {
+  0% { opacity: 0.55; transform: scale(1); }
+  75%, 100% { opacity: 0; transform: scale(2.6); }
+}
+
+@layer components {
+  /* Ghost loader: a highlight sweeps across the surface like a scan line. */
+  .nf-skeleton {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-surface-2) 0%,
+      var(--color-border-strong) 50%,
+      var(--color-surface-2) 100%
+    );
+    background-size: 200% 100%;
+    background-position: 100% 0;
+  }
+  /* Soft breathing ring behind a healthy status dot. Hidden by default so
+     reduced-motion users (and the static fallback) never see a dead ring. */
+  .nf-live-ring { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nf-skeleton { animation: nf-shimmer 1.6s ease-in-out infinite; }
+  .nf-live-ring {
+    display: block;
+    animation: nf-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
 /* Reports print on white paper: readable without the dark theme. */
 @media print {
   html, body { background: #fff !important; color: #111 !important; }
